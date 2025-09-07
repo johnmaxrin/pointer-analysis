@@ -37,28 +37,34 @@ class PointerAnalysis
 public:
 	PointerAnalysis(const Function &F) : Fn(F)
 	{
-		initPointsToSets();
-		buildPointsToSets();
-	}
+		// READ THIS
+		// You are free to use any data structures or logic to implement Andersen’s Analysis.
+		// In LLVM IR, each allocated variable has an SSA value (e.g., %2, %3) represented by a Value.
+		// The address of this Value, Value* is what we use as the key in the pointsTo map.
+		// Example: if "a" corresponds to %2 at 0x123 (Value*) and "b" to %3 at 0x456,
+		// and if "a" points to "b", then pointsTo[0x123] should contain 0x456.
 
-	void initPointsToSets()
-	{
+		llvm::DenseMap<const Value *, SmallPtrSet<const Value *, 8>> pointsTo; /* You MUST use this Map*/
 
-		std::vector<const AllocaInst *> allAllocations;
-		std::vector<const GlobalVariable *> globalVars;
-		llvm::DenseMap<const Value *, SmallPtrSet<const Value *, 8>> pointsTo;
+		// You don’t need to handle conversion from addresses back to variable names.
+		// The code below will take care of that automatically as long as you correctly
+		// populate the pointsTo map.
+
+		// Write your code here (or anywhere you prefer), just make sure to
+		// populate the pointsTo map with the correct values.
+
+
+
+
+		// Do not modify the code below.
 		std::map<StringRef, Value *> programVariables;
-		std::vector<PointsToConstraint *> pointsToConstraintVector;
-
-		// Get the Global Variables.
 		const Module *m = Fn.getParent();
 
 		for (const GlobalVariable &gv : m->globals())
 		{
-			pointsTo[&gv];
 			if (gv.hasName())
 			{
-				programVariables[gv.getName()] = const_cast<llvm::GlobalVariable*>(&gv);
+				programVariables[gv.getName()] = const_cast<llvm::GlobalVariable *>(&gv);
 			}
 		}
 
@@ -69,252 +75,6 @@ public:
 				// Get all the memory obejects.
 				for (DbgVariableRecord &DVR : filterDbgVars(I.getDbgRecordRange()))
 					programVariables[DVR.getVariable()->getName()] = DVR.getAddress();
-
-				if (auto *AI = dyn_cast<AllocaInst>(&I))
-					pointsTo[AI];
-
-				if (auto *SI = dyn_cast<StoreInst>(&I))
-				{
-					const Value *src = SI->getValueOperand();
-					const Value *dst = SI->getPointerOperand();
-
-					if (!src->getType()->isPointerTy())
-						continue;
-
-					if (isa<AllocaInst>(src))
-					{
-						pointsToConstraintVector.push_back(new PointsToConstraint(SI, DEREFERENCE));
-					}
-
-					else if (isa<GetElementPtrInst>(src))
-					{
-						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTDEREF));
-					}
-
-					else if ((isa<LoadInst>(src) || isa<GetElementPtrInst>(src)) && (isa<AllocaInst>(dst) || isa<GlobalVariable>(dst)))
-					{
-
-						if (const LoadInst *LI = dyn_cast<LoadInst>(src))
-						{
-							const LoadInst *srcLoadInst = dyn_cast<LoadInst>(src);
-							const Value *loadSrc = srcLoadInst->getOperand(0);
-
-							if (isa<AllocaInst>(loadSrc) || isa<GlobalVariable>(loadSrc))
-							{
-								pointsToConstraintVector.push_back(new PointsToConstraint(SI, COPY));
-							}
-
-							else if (isa<LoadInst>(loadSrc))
-							{
-								pointsToConstraintVector.push_back(new PointsToConstraint(SI, LOAD));
-							}
-
-							else if (isa<GetElementPtrInst>(loadSrc))
-							{
-								pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTCOPY));
-							}
-
-							else
-								errs() << "Error: Not Handled Inside!\n";
-						}
-
-						else if (const GetElementPtrInst *GEP = dyn_cast<GetElementPtrInst>(src))
-						{
-							const GetElementPtrInst *srcGEPInst = dyn_cast<GetElementPtrInst>(src);
-							const Value *GEPSrc = srcGEPInst->getOperand(0);
-
-							// a = b; Copy;
-							pointsToConstraintVector.push_back(new PointsToConstraint(SI, COPY));
-						}
-
-						else
-							errs() << "Not Implemented\n";
-					}
-
-					else if (isa<LoadInst>(dst) && isa<LoadInst>(src))
-					{
-						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STORE));
-					}
-
-					else if (isa<GetElementPtrInst>(dst) && isa<LoadInst>(src))
-					{
-						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTSTORE));
-					}
-
-					else
-						errs() << "Error: Not Handled!\n";
-				}
-			}
-		}
-
-		// Iterate over the pointsToConstains untill no chance.
-		bool changed = true;
-
-		while (changed)
-		{
-			changed = false;
-			for (PointsToConstraint *ptc : pointsToConstraintVector)
-			{
-
-				const Value *src = ptc->SI->getValueOperand();
-				const Value *dst = ptc->SI->getPointerOperand();
-
-				switch (ptc->type)
-				{
-				case DEREFERENCE:
-				{
-					if (pointsTo[dst].count(src) == 0)
-					{
-						changed = true;
-						pointsTo[dst].insert(src);
-					}
-				}
-				break;
-
-				case COPY:
-				{
-
-					if (const LoadInst *LI = dyn_cast<LoadInst>(src))
-					{
-						const LoadInst *srcLoadInst = dyn_cast<LoadInst>(src);
-						const Value *loadSrc = srcLoadInst->getOperand(0);
-						const Value *srcObj = nullptr;
-
-						if (const AllocaInst *AI = dyn_cast<AllocaInst>(loadSrc))
-							srcObj = AI;
-
-						else if (const GlobalVariable *GV = dyn_cast<GlobalVariable>(loadSrc))
-							srcObj = GV;
-
-						for (auto ptr : pointsTo[srcObj])
-						{
-							if (pointsTo[dst].count(ptr) == 0)
-							{
-								changed = true;
-								pointsTo[dst].insert(ptr);
-							}
-						}
-					}
-
-					else
-						errs() << "Not Handled at Solver\n";
-				}
-				break;
-
-				case LOAD:
-				{
-					const LoadInst *srcLoadInst = dyn_cast<LoadInst>(src);
-					const Value *loadSrc = srcLoadInst->getOperand(0);
-					const LoadInst *srcObjLoad = dyn_cast<LoadInst>(loadSrc);
-					const AllocaInst *obj = dyn_cast<AllocaInst>(srcObjLoad->getOperand(0));
-
-					for (auto ptr : pointsTo[obj])
-					{
-						for (auto ptrPtr : pointsTo[ptr])
-						{
-							if (pointsTo[dst].count(ptrPtr) == 0)
-							{
-								changed = true;
-								pointsTo[dst].insert(ptrPtr);
-							}
-						}
-					}
-				}
-				break;
-
-				case STORE:
-				{
-					const LoadInst *srcLoadInst = dyn_cast<LoadInst>(src);
-					const LoadInst *dstLoadInst = dyn_cast<LoadInst>(dst);
-
-					if (const AllocaInst *srcObj = dyn_cast<AllocaInst>(srcLoadInst->getOperand(0)))
-					{
-						const AllocaInst *dstObj = dyn_cast<AllocaInst>(dstLoadInst->getOperand(0));
-
-						for (auto dstPtr : pointsTo[dstObj])
-						{
-
-							for (auto srcPtr : pointsTo[srcObj])
-							{
-								if (pointsTo[dstPtr].count(srcPtr) == 0)
-								{
-									changed = true;
-
-									pointsTo[dstPtr].insert(srcPtr);
-								}
-							}
-						}
-					}
-					else if (const LoadInst *srcLoad = dyn_cast<LoadInst>(srcLoadInst->getOperand(0)))
-					{
-						const AllocaInst *srcObj = dyn_cast<AllocaInst>(srcLoad->getOperand(0));
-						const AllocaInst *dstObj = dyn_cast<AllocaInst>(dstLoadInst->getOperand(0));
-
-						for (auto dstPtr : pointsTo[dstObj])
-						{
-
-							for (auto srcPtr : pointsTo[srcObj])
-							{
-								if (pointsTo[dstPtr].count(srcPtr) == 0)
-								{
-									changed = true;
-
-									pointsTo[dstPtr].insert(srcPtr);
-								}
-							}
-						}
-					}
-				}
-				break;
-
-				case STRUCTCOPY:
-				{
-					if (const LoadInst *srcLoadInst = dyn_cast<LoadInst>(src))
-					{
-						if (const GetElementPtrInst *gEPInst = dyn_cast<GetElementPtrInst>(srcLoadInst))
-						{
-							for (auto srcPtr : pointsTo[gEPInst->getOperand(0)])
-							{
-								if (pointsTo[dst].count(srcPtr) == 0)
-								{
-									changed = true;
-									pointsTo[dst].insert(srcPtr);
-								}
-							}
-						}
-					}
-
-					else
-						errs() << "Not Implemented in Struct Copy\n";
-				}
-				break;
-
-				case STRUCTSTORE:
-				{
-					const LoadInst *ldSrcInst = dyn_cast<LoadInst>(src);
-					const GetElementPtrInst *gepDstInst = dyn_cast<GetElementPtrInst>(dst);
-
-					for (auto srcPtr : pointsTo[ldSrcInst->getOperand(0)])
-					{
-
-						if (pointsTo[gepDstInst->getOperand(0)].count(srcPtr) == 0)
-						{
-							changed = true;
-							pointsTo[gepDstInst->getOperand(0)].insert(srcPtr);
-						}
-					}
-				}
-				break;
-
-				case STRUCTDEREF:
-				{
-					const GetElementPtrInst *gepSrcInst = dyn_cast<GetElementPtrInst>(src);
-					const AllocaInst *allocaDst = dyn_cast<AllocaInst>(dst);
-
-					if (pointsTo[allocaDst].count(gepSrcInst->getOperand(0)) == 0)
-						pointsTo[allocaDst].insert(gepSrcInst->getOperand(0));
-				}
-				}
 			}
 		}
 
@@ -323,7 +83,6 @@ public:
 
 		const Value *valA = programVariables[varA];
 		const Value *valB = programVariables[varB];
-
 
 		auto itA = pointsTo.find(valA);
 		auto itB = pointsTo.find(valB);
@@ -357,11 +116,10 @@ public:
 				}
 			}
 
-			// Sort lexicographically
 			std::sort(names.begin(), names.end());
 
 			// Print
-			llvm::errs()  << "{ ";
+			llvm::errs() << "{ ";
 			if (names.empty())
 			{
 				llvm::errs() << "}";
@@ -380,58 +138,8 @@ public:
 		}
 		else
 		{
-			llvm::errs() << "One or both variables not found in points-to map.\n";
+			llvm::errs() << "Did you forget to actually implement the pass? 🙂\n";
 		}
-
-		// for (auto &entry : pointsTo)
-		// {
-		// 	const Value *key = entry.first;
-		// 	const ValueSet &targets = entry.second;
-
-		// 	// Print the key
-		// 	llvm::errs() << "Points-to set for: ";
-		// 	if (key->hasName())
-		// 		llvm::errs() << key->getName();
-		// 	else
-		// 	{
-		// 		for (const auto &entry : programVariables)
-		// 		{
-		// 			if (entry.second == key)
-		// 			{
-		// 				StringRef key = entry.first;
-		// 				llvm::errs() << key;
-		// 				break;
-		// 			}
-		// 		}
-		// 	}
-
-		// 	llvm::errs() << " -> { ";
-
-		// 	// Print the values in the set
-		// 	for (const Value *v : targets)
-		// 	{
-		// 		if (v->hasName())
-		// 			llvm::errs() << v->getName() << " ";
-		// 		else
-		// 		{
-		// 			for (const auto &entry : programVariables)
-		// 			{
-		// 				if (entry.second == v)
-		// 				{
-		// 					StringRef key = entry.first;
-		// 					llvm::errs() << key << ", ";
-		// 					break;
-		// 				}
-		// 			}
-		// 		}
-		// 	}
-
-		// 	llvm::errs() << "}\n";
-		// }
-	}
-
-	void buildPointsToSets()
-	{
 	}
 };
 
