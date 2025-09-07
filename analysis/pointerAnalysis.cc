@@ -83,13 +83,11 @@ public:
 
 					if (isa<AllocaInst>(src))
 					{
-						errs() << "a=&x; Dereference\n";
 						pointsToConstraintVector.push_back(new PointsToConstraint(SI, DEREFERENCE));
 					}
 
 					else if (isa<GetElementPtrInst>(src))
 					{
-						errs() << "a=&node.x; Struct Dereference\n";
 						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTDEREF));
 					}
 
@@ -103,19 +101,16 @@ public:
 
 							if (isa<AllocaInst>(loadSrc) || isa<GlobalVariable>(loadSrc))
 							{
-								errs() << "a=b; Copy\n";
 								pointsToConstraintVector.push_back(new PointsToConstraint(SI, COPY));
 							}
 
 							else if (isa<LoadInst>(loadSrc))
 							{
-								errs() << "a=*b; Load\n";
 								pointsToConstraintVector.push_back(new PointsToConstraint(SI, LOAD));
 							}
 
 							else if (isa<GetElementPtrInst>(loadSrc))
 							{
-								errs() << "a=node.ptr1; Struct Copy\n";
 								pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTCOPY));
 							}
 
@@ -129,7 +124,6 @@ public:
 							const Value *GEPSrc = srcGEPInst->getOperand(0);
 
 							// a = b; Copy;
-							errs() << "a=b; Copy";
 							pointsToConstraintVector.push_back(new PointsToConstraint(SI, COPY));
 						}
 
@@ -140,13 +134,11 @@ public:
 					else if (isa<LoadInst>(dst) && isa<LoadInst>(src))
 					{
 						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STORE));
-						errs() << "*a=b Store\n";
 					}
 
 					else if (isa<GetElementPtrInst>(dst) && isa<LoadInst>(src))
 					{
 						pointsToConstraintVector.push_back(new PointsToConstraint(SI, STRUCTSTORE));
-						errs() << "node.ptr=b; STRUCTSTORE\n";
 					}
 
 					else
@@ -332,7 +324,6 @@ public:
 		const Value *valA = programVariables[varA];
 		const Value *valB = programVariables[varB];
 
-		llvm::errs() << "Val A: " << valA << "\n";
 
 		auto itA = pointsTo.find(valA);
 		auto itB = pointsTo.find(valB);
@@ -392,51 +383,51 @@ public:
 			llvm::errs() << "One or both variables not found in points-to map.\n";
 		}
 
-		for (auto &entry : pointsTo)
-		{
-			const Value *key = entry.first;
-			const ValueSet &targets = entry.second;
+		// for (auto &entry : pointsTo)
+		// {
+		// 	const Value *key = entry.first;
+		// 	const ValueSet &targets = entry.second;
 
-			// Print the key
-			llvm::errs() << "Points-to set for: ";
-			if (key->hasName())
-				llvm::errs() << key->getName();
-			else
-			{
-				for (const auto &entry : programVariables)
-				{
-					if (entry.second == key)
-					{
-						StringRef key = entry.first;
-						llvm::errs() << key;
-						break;
-					}
-				}
-			}
+		// 	// Print the key
+		// 	llvm::errs() << "Points-to set for: ";
+		// 	if (key->hasName())
+		// 		llvm::errs() << key->getName();
+		// 	else
+		// 	{
+		// 		for (const auto &entry : programVariables)
+		// 		{
+		// 			if (entry.second == key)
+		// 			{
+		// 				StringRef key = entry.first;
+		// 				llvm::errs() << key;
+		// 				break;
+		// 			}
+		// 		}
+		// 	}
 
-			llvm::errs() << " -> { ";
+		// 	llvm::errs() << " -> { ";
 
-			// Print the values in the set
-			for (const Value *v : targets)
-			{
-				if (v->hasName())
-					llvm::errs() << v->getName() << " ";
-				else
-				{
-					for (const auto &entry : programVariables)
-					{
-						if (entry.second == v)
-						{
-							StringRef key = entry.first;
-							llvm::errs() << key << ", ";
-							break;
-						}
-					}
-				}
-			}
+		// 	// Print the values in the set
+		// 	for (const Value *v : targets)
+		// 	{
+		// 		if (v->hasName())
+		// 			llvm::errs() << v->getName() << " ";
+		// 		else
+		// 		{
+		// 			for (const auto &entry : programVariables)
+		// 			{
+		// 				if (entry.second == v)
+		// 				{
+		// 					StringRef key = entry.first;
+		// 					llvm::errs() << key << ", ";
+		// 					break;
+		// 				}
+		// 			}
+		// 		}
+		// 	}
 
-			llvm::errs() << "}\n";
-		}
+		// 	llvm::errs() << "}\n";
+		// }
 	}
 
 	void buildPointsToSets()
