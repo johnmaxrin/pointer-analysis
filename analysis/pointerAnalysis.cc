@@ -58,7 +58,7 @@ public:
 			pointsTo[&gv];
 			if (gv.hasName())
 			{
-				programVariables[gv.getName()] = const_cast<llvm::GlobalVariable*>(&gv);
+				programVariables[gv.getName()] = const_cast<llvm::GlobalVariable *>(&gv);
 			}
 		}
 
@@ -255,11 +255,13 @@ public:
 
 							for (auto srcPtr : pointsTo[srcObj])
 							{
-								if (pointsTo[dstPtr].count(srcPtr) == 0)
+								for (auto srcSrcPtr : pointsTo[srcPtr])
 								{
-									changed = true;
-
-									pointsTo[dstPtr].insert(srcPtr);
+									if (pointsTo[dstPtr].count(srcSrcPtr) == 0)
+									{
+										changed = true;
+										pointsTo[dstPtr].insert(srcSrcPtr);
+									}
 								}
 							}
 						}
@@ -324,7 +326,6 @@ public:
 		const Value *valA = programVariables[varA];
 		const Value *valB = programVariables[varB];
 
-
 		auto itA = pointsTo.find(valA);
 		auto itB = pointsTo.find(valB);
 
@@ -361,7 +362,7 @@ public:
 			std::sort(names.begin(), names.end());
 
 			// Print
-			llvm::errs()  << "{ ";
+			llvm::errs() << "{ ";
 			if (names.empty())
 			{
 				llvm::errs() << "}";
