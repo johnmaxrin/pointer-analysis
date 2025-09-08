@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 
-PLUGIN="./build/analysis/a3Pass.dylib"
+./build.sh
+
+PLUGIN="./build/analysis/a3Pass.so"
+# If you're using Mac, instead of .so use .dylib
 
 for src in $(ls testcases/testcase*.c | sort -V); do
     base=$(basename "$src" .c)

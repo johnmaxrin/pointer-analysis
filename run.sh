@@ -27,4 +27,6 @@ fi
 ./build.sh || { echo "Building analysis failed. Exiting."; exit; }
 
 echo "Running the analysis on $llfilename"
-opt -load-pass-plugin ./build/analysis/a3Pass.dylib -passes='pointer-analysis' -disable-output $llfilename 
+opt -load-pass-plugin ./build/analysis/a3Pass.so -passes='pointer-analysis' -disable-output $llfilename 
+
+# If you're using Mac, instead of .so use .dylib
